@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+Backend/node_modules/
+
+# Environment variables (Secrets)
+.env
+.env.local
+.env.*.local
+Backend/.env
+Backend/.env.local
+Backend/.env.*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log

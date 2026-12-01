@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuisine Intelligente</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#ffffff; --card:#ffffff; --soft:#f4f7fb; --txt:#1f2a44; --muted:#7b88a1; --line:#e8edf5;
+    --primary:#2f7df6; --teal:#1ec8b0; --ok:#22c58b; --warn:#f5a524; --bad:#ef4444;
+    --shadow:0 6px 20px rgba(47,125,246,.08);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:"Poppins", system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+ 
+  /* ---------- Menu latéral ---------- */
+  .layout { display:flex; min-height:100vh; }
+  aside { width:230px; flex-shrink:0; background:#fff; border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; padding:4px 10px 22px; }
+  .logo .mark { width:36px; height:36px; border-radius:11px; display:grid; place-items:center; font-size:20px; background:linear-gradient(135deg,#2f7df6,#1ec8b0); }
+  nav a { display:flex; align-items:center; gap:12px; padding:11px 14px; margin-bottom:6px; border-radius:12px; color:var(--muted); text-decoration:none; font-size:14px; font-weight:500; transition:all .15s; }
+  nav a:hover { background:var(--soft); color:var(--txt); }
+  nav a.active { background:#eaf2ff; color:var(--primary); font-weight:600; }
+  nav a .i { font-size:18px; width:22px; text-align:center; }
+  .side-foot { position:absolute; bottom:18px; left:14px; right:14px; background:var(--soft); border-radius:14px; padding:12px 14px; font-size:12px; color:var(--muted); }
+  .side-foot b { color:var(--txt); display:block; margin-bottom:2px; }
+ 
+  /* ---------- Contenu ---------- */
+  .content { flex:1; min-width:0; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 28px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:5; flex-wrap:wrap; gap:10px; }
+  .topbar h1 { margin:0; font-size:20px; }
+  .topbar .sub { font-size:12px; color:var(--muted); }
+  .chips { display:flex; gap:10px; flex-wrap:wrap; }
+  .chip { display:flex; align-items:center; gap:8px; background:var(--soft); border-radius:999px; padding:7px 14px; font-size:13px; color:var(--txt); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--bad); }
+  .dot.on { background:var(--ok); animation:ping 1.8s infinite; }
+  @keyframes ping { 0%{box-shadow:0 0 0 0 rgba(34,197,139,.6)} 70%{box-shadow:0 0 0 9px rgba(34,197,139,0)} 100%{box-shadow:0 0 0 0 rgba(34,197,139,0)} }
+ 
+  main { padding:24px 28px 40px; max-width:1300px; }
+  section { scroll-margin-top:90px; margin-bottom:26px; }
+  .stitle { font-size:16px; font-weight:700; margin:0 0 14px; display:flex; align-items:center; gap:8px; }
+ 
+  /* ---------- Bandeau ---------- */
+  #banner { display:flex; align-items:center; gap:16px; padding:16px 22px; border-radius:16px; background:#e7f9f1; border:1px solid #b9ecd6; color:#0f8a5f; margin-bottom:22px; transition:all .3s; }
+  #banner.danger { background:#fee9e9; border-color:#f9b8b8; color:#c52a2a; animation:pulse 1.3s infinite; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.35)} 50%{box-shadow:0 0 0 10px rgba(239,68,68,0)} }
+  #banner .big { font-size:34px; line-height:1; }
+  #banner .t { font-size:17px; font-weight:700; }
+  #banner .d { font-size:13px; opacity:.9; margin-top:2px; }
+ 
+  /* ---------- Cartes capteurs ---------- */
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; }
+  .sensor { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; box-shadow:var(--shadow); display:flex; justify-content:space-between; align-items:center; gap:10px; transition:transform .15s, border-color .2s; }
+  .sensor:hover { transform:translateY(-3px); }
+  .sensor .lbl { font-size:13px; color:var(--muted); font-weight:500; }
+  .sensor .val { font-size:28px; font-weight:700; margin:2px 0 4px; line-height:1.1; }
+  .sensor .val small { font-size:14px; color:var(--muted); font-weight:500; }
+  .sensor .sub { font-size:12px; color:var(--muted); }
+  .badge { display:inline-block; margin-top:8px; font-size:11px; font-weight:600; padding:3px 10px; border-radius:999px; background:#e7f9f1; color:#0f8a5f; }
+  .badge.warn { background:#fff3dc; color:#b87500; } .badge.bad { background:#fee9e9; color:#c52a2a; } .badge.off { background:#eef1f6; color:#7b88a1; }
+  .ico { width:66px; height:66px; border-radius:50%; display:grid; place-items:center; font-size:30px; flex-shrink:0; background:var(--g); box-shadow:0 8px 16px color-mix(in srgb, var(--gc) 35%, transparent); }
+  .sensor.bad { border-color:var(--bad); box-shadow:0 0 0 3px rgba(239,68,68,.15); }
+  .sensor.bad .val { color:var(--bad); }
+  .sensor.warn { border-color:var(--warn); box-shadow:0 0 0 3px rgba(245,165,36,.15); }
+ 
+  .k-gaz    { --g:linear-gradient(135deg,#ffd36a,#ffb347); --gc:#ffb347; }
+  .k-temp   { --g:linear-gradient(135deg,#ff9aa8,#ff6b8b); --gc:#ff6b8b; }
+  .k-flamme { --g:linear-gradient(135deg,#ffb27a,#ff8a50); --gc:#ff8a50; }
+  .k-pir    { --g:linear-gradient(135deg,#c9b6ff,#9d86f5); --gc:#9d86f5; }
+  .k-ldr    { --g:linear-gradient(135deg,#fff08a,#ffd93d); --gc:#ffd93d; }
+  .k-frigo  { --g:linear-gradient(135deg,#8fdcff,#4fb8f5); --gc:#4fb8f5; }
+  .k-lumiere{ --g:linear-gradient(135deg,#ffe27a,#ffc83d); --gc:#ffc83d; }
+  .k-fenetre{ --g:linear-gradient(135deg,#86efc4,#34d399); --gc:#34d399; }
+ 
+  /* ---------- Panneaux ---------- */
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; box-shadow:var(--shadow); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:1000px) { .two { grid-template-columns:1fr; } }
+  .panel h3 { margin:0; font-size:14px; color:var(--muted); font-weight:600; }
+  .bignum { font-size:30px; font-weight:700; color:var(--primary); margin:4px 0 8px; }
+  .bignum small { font-size:14px; color:var(--muted); font-weight:500; }
+  .chart-box { height:230px; position:relative; }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+  .toolbar .stitle { margin:0; }
+ 
+  select, button { font:inherit; font-size:13px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--txt); padding:8px 14px; cursor:pointer; transition:all .15s; }
+  select:hover, button:hover { border-color:var(--primary); }
+ 
+  /* ---------- Contrôle ---------- */
+  .ctrl-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+  .ctrl-block { background:var(--soft); border-radius:14px; padding:14px; }
+  .ctrl-block .name { font-size:13px; font-weight:600; margin-bottom:10px; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .btns button { flex:1; min-width:64px; border:none; font-weight:600; }
+  .b-green { background:#dcf7ea; color:#0f8a5f; } .b-gray { background:#e6eaf2; color:#51607d; }
+  .b-blue { background:#dfeaff; color:#2f6fe0; } .b-teal { background:#d6f6f1; color:#0b9a87; } .b-amber { background:#ffeccc; color:#b87500; }
+  .b-green:hover,.b-gray:hover,.b-blue:hover,.b-teal:hover,.b-amber:hover { filter:brightness(.96); }
+  .btn-danger { width:100%; border:none; background:linear-gradient(120deg,#ff5f6d,#ef4444); color:#fff; font-weight:700; padding:13px; font-size:14px; border-radius:12px; box-shadow:0 8px 16px rgba(239,68,68,.3); }
+  .btn-danger:hover { filter:brightness(1.05); }
+  .btn-reset { width:100%; margin-top:8px; border:none; background:#dfeaff; color:#2f6fe0; font-weight:600; }
+ 
+  /* ---------- Tableaux ---------- */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:11px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  tr:hover td { background:var(--soft); }
+  .tag { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:600; }
+  .tag.critical { background:#fee9e9; color:#c52a2a; } .tag.warning { background:#fff3dc; color:#b87500; } .tag.info { background:#dfeaff; color:#2f6fe0; }
+  .empty { text-align:center; color:var(--muted); padding:18px; }
+  .scroll { max-height:320px; overflow:auto; }
+ 
+  #toast { position:fixed; bottom:22px; right:22px; background:#1f2a44; color:#fff; padding:12px 18px; border-radius:12px; opacity:0; transform:translateY(10px); transition:all .3s; pointer-events:none; z-index:20; font-size:13px; }
+  #toast.show { opacity:1; transform:translateY(0); }
+ 
+  /* ---------- Mobile ---------- */
+  @media (max-width:860px) {
+    .layout { flex-direction:column; }
+    aside { width:100%; height:auto; position:static; padding:10px; border-right:none; border-bottom:1px solid var(--line); }
+    .logo { padding:4px 8px 10px; }
+    nav { display:flex; gap:6px; overflow-x:auto; }
+    nav a { white-space:nowrap; margin:0; }
+    .side-foot { display:none; }
+    main { padding:18px 14px 30px; }
+    .topbar { padding:12px 14px; position:static; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+ 
+  <aside>
+    <div class="logo"><div class="mark">🍳</div>Smart Cuisine</div>
+    <nav>
+      <a href="#sec-dashboard" class="active"><span class="i">🏠</span>Dashboard</a>
+      <a href="#sec-archive"><span class="i">📈</span>Archive & courbes</a>
+      <a href="#sec-controle"><span class="i">🎛️</span>Contrôle</a>
+      <a href="#sec-alertes"><span class="i">⚠️</span>Alertes</a>
+    </nav>
+    <div class="side-foot"><b>Projet IoT</b>ESP32 · Wokwi · MQTT · SQL</div>
+  </aside>
+ 
+  <div class="content">
+    <div class="topbar">
+      <div><h1>Tableau de bord</h1><div class="sub">Sécurité et automatisation de la cuisine</div></div>
+      <div class="chips">
+        <div class="chip"><span id="dot" class="dot"></span><span id="connTxt">Connexion…</span></div>
+        <div class="chip">🕒 <span id="clock">--:--:--</span></div>
+        <div class="chip">🔄 <span id="lastUpd">—</span></div>
+      </div>
+    </div>
+ 
+    <main>
+      <!-- ===== Dashboard ===== -->
+      <section id="sec-dashboard">
+        <div id="banner">
+          <div class="big" id="bannerIcon">⏳</div>
+          <div><div class="t" id="bannerTitle">En attente de données…</div><div class="d" id="bannerDesc">Le tableau de bord attend les mesures de l'ESP32</div></div>
+        </div>
+ 
+        <h2 class="stitle">📊 État en direct</h2>
+        <div class="grid">
+          <div class="sensor k-gaz" id="c-gaz">
+            <div><div class="lbl">Gaz (MQ-2)</div><div class="val" id="v-gaz">—</div><div class="sub">valeur ADC · seuil 2000</div><span class="badge off" id="b-gaz">—</span></div>
+            <div class="ico">💨</div>
+          </div>
+          <div class="sensor k-temp" id="c-temp">
+            <div><div class="lbl">Température</div><div class="val"><span id="v-temp">—</span> <small>°C</small></div><div class="sub">seuil 50 °C</div><span class="badge off" id="b-temp">—</span></div>
+            <div class="ico">🌡️</div>
+          </div>
+          <div class="sensor k-flamme" id="c-flamme">
+            <div><div class="lbl">Flamme</div><div class="val" id="v-flamme">—</div><div class="sub">capteur de flamme</div><span class="badge off" id="b-flamme">—</span></div>
+            <div class="ico">🔥</div>
+          </div>
+          <div class="sensor k-pir" id="c-pir">
+            <div><div class="lbl">Présence</div><div class="val" id="v-pir">—</div><div class="sub">capteur PIR</div><span class="badge off" id="b-pir">—</span></div>
+            <div class="ico">🚶</div>
+          </div>
+          <div class="sensor k-ldr" id="c-ldr">
+            <div><div class="lbl">Luminosité</div><div class="val" id="v-ldr">—</div><div class="sub">valeur ADC (LDR)</div><span class="badge off" id="b-ldr">—</span></div>
+            <div class="ico">☀️</div>
+          </div>
+          <div class="sensor k-frigo" id="c-frigo">
+            <div><div class="lbl">Porte du frigo</div><div class="val" id="v-frigo">—</div><div class="sub">contact de porte</div><span class="badge off" id="b-frigo">—</span></div>
+            <div class="ico">🧊</div>
+          </div>
+          <div class="sensor k-lumiere" id="c-lumiere">
+            <div><div class="lbl">Éclairage</div><div class="val" id="v-lumiere">—</div><div class="sub">lumière de la cuisine</div><span class="badge off" id="b-lumiere">—</span></div>
+            <div class="ico">💡</div>
+          </div>
+          <div class="sensor k-fenetre" id="c-fenetre">
+            <div><div class="lbl">Fenêtre</div><div class="val" id="v-fenetre">—</div><div class="sub">servo-moteur</div><span class="badge off" id="b-fenetre">—</span></div>
+            <div class="ico">🪟</div>
+          </div>
+        </div>
+      </section>
+ 
+      <!-- ===== Archive ===== -->
+      <section id="sec-archive">
+        <div class="toolbar">
+          <h2 class="stitle">📈 Archive & courbes</h2>
+          <div style="display:flex;gap:8px">
+            <select id="range">
+              <option value="15">15 min</option>
+              <option value="60" selected>1 heure</option>
+              <option value="360">6 heures</option>
+              <option value="1440">24 heures</option>
+            </select>
+            <button id="reload">🔄 Actualiser</button>
+          </div>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h3>Gaz actuel (ADC)</h3>
+            <div class="bignum" id="big-gaz">—</div>
+            <div class="chart-box"><canvas id="chGaz"></canvas></div>
+          </div>
+          <div class="panel">
+            <h3>Température actuelle</h3>
+            <div class="bignum"><span id="big-temp">—</span> <small>°C</small></div>
+            <div class="chart-box"><canvas id="chTemp"></canvas></div>
+          </div>
+        </div>
+      </section>
+ 
+      <!-- ===== Contrôle ===== -->
+      <section id="sec-controle">
+        <h2 class="stitle">🎛️ Contrôle à distance</h2>
+        <div class="two">
+          <div class="panel">
+            <div class="ctrl-grid">
+              <div class="ctrl-block" style="grid-column:1/-1">
+                <div class="name">🚨 Sécurité</div>
+                <button class="btn-danger" data-cmd="urgence" data-val="stop">🛑 ARRÊT D'URGENCE</button>
+                <button class="btn-reset" data-cmd="urgence" data-val="reset">♻️ Réarmer le système</button>
+              </div>
+              <div class="ctrl-block">
+                <div class="name">💡 Éclairage</div>
+                <div class="btns">
+                  <button class="b-green" data-cmd="lumiere" data-val="on">ON</button>
+                  <button class="b-gray" data-cmd="lumiere" data-val="off">OFF</button>
+                  <button class="b-blue" data-cmd="lumiere" data-val="auto">🤖 Auto</button>
+                </div>
+              </div>
+              <div class="ctrl-block">
+                <div class="name">🪟 Fenêtre</div>
+                <div class="btns">
+                  <button class="b-teal" data-cmd="fenetre" data-val="open">⬆️ Ouvrir</button>
+                  <button class="b-amber" data-cmd="fenetre" data-val="close">⬇️ Fermer</button>
+                  <button class="b-blue" data-cmd="fenetre" data-val="auto">🤖 Auto</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3 style="margin-bottom:8px">📜 Dernières commandes</h3>
+            <table><tbody id="cmdLog"><tr><td class="empty">Aucune commande</td></tr></tbody></table>
+          </div>
+        </div>
+      </section>
+ 
+      <!-- ===== Alertes ===== -->
+      <section id="sec-alertes">
+        <h2 class="stitle">⚠️ Alertes</h2>
+        <div class="panel">
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Date</th><th>Type</th><th>Niveau</th><th>Message</th><th>Valeur</th><th></th></tr></thead>
+              <tbody id="alerts"><tr><td colspan="6" class="empty">Aucune alerte</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<div id="toast"></div>
+ 
+<script>
+// ---- Seuils d'affichage (à aligner avec ceux du firmware) ----
+const GAZ_SEUIL = 2000, TEMP_SEUIL = 50;
+const ICONS = { gaz:'💨', flamme:'🔥', temperature:'🌡️', frigo:'🧊' };
+ 
+const $ = (id) => document.getElementById(id);
+const fmt = (s) => new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z').toLocaleString('fr-FR');
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2400); }
+ 
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString('fr-FR'); }, 1000);
+ 
+// ---- Menu : lien actif ----
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => {
+  document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+  a.classList.add('active');
+}));
+ 
+// ---- Graphiques ----
+function mkChart(canvasId, type, color) {
+  const isBar = type === 'bar';
+  return new Chart($(canvasId), {
+    type,
+    data: { labels: [], datasets: [{
+      data: [], borderColor: color, backgroundColor: isBar ? color + 'CC' : color + '22',
+      fill: !isBar, tension: .4, pointRadius: 0, borderWidth: isBar ? 0 : 3,
+      borderRadius: isBar ? 3 : 0, barPercentage: .9, categoryPercentage: 1
+    }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false,
+      scales: { x: { ticks: { maxTicksLimit: 6, color: '#7b88a1' }, grid: { display: false } },
+                y: { ticks: { color: '#7b88a1' }, grid: { color: '#eef2f8' } } },
+      plugins: { legend: { display: false } } }
+  });
+}
+const chGaz = mkChart('chGaz', 'bar', '#1ec8d6');
+const chTemp = mkChart('chTemp', 'line', '#2f7df6');
+const MAX_POINTS = 300;
+ 
+function pushPoint(chart, label, v) {
+  chart.data.labels.push(label); chart.data.datasets[0].data.push(v);
+  if (chart.data.labels.length > MAX_POINTS) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+  chart.update('none');
+}
+ 
+async function loadHistory() {
+  try {
+    const rows = await (await fetch('/api/history?minutes=' + $('range').value)).json();
+    const labels = rows.map(x => new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('fr-FR'));
+    chGaz.data.labels = labels; chGaz.data.datasets[0].data = rows.map(x => x.gaz); chGaz.update();
+    chTemp.data.labels = labels; chTemp.data.datasets[0].data = rows.map(x => x.temperature); chTemp.update();
+  } catch (e) { /* serveur arrêté */ }
+}
+ 
+// ---- Cartes temps réel ----
+function state(key, level, text) {
+  const card = $('c-' + key), badge = $('b-' + key);
+  card.classList.remove('bad', 'warn');
+  if (level === 'bad' || level === 'warn') card.classList.add(level);
+  badge.className = 'badge ' + (level === 'ok' ? '' : level);
+  badge.textContent = text;
+}
+ 
+function render(d) {
+  const gazBad = d.gaz > GAZ_SEUIL, tempBad = d.temperature > TEMP_SEUIL;
+  const temp = d.temperature != null ? Number(d.temperature).toFixed(1) : '—';
+ 
+  $('v-gaz').textContent = d.gaz ?? '—';
+  $('v-temp').textContent = temp;
+  $('big-gaz').textContent = d.gaz ?? '—';
+  $('big-temp').textContent = temp;
+  $('v-flamme').textContent = d.flamme ? 'DÉTECTÉE' : 'Aucune';
+  $('v-pir').textContent = d.presence ? 'Présence' : 'Vide';
+  $('v-ldr').textContent = d.luminosite ?? '—';
+  $('v-frigo').textContent = d.porte_frigo ? 'OUVERTE' : 'Fermée';
+  $('v-lumiere').textContent = d.lumiere ? 'Allumée' : 'Éteinte';
+  $('v-fenetre').textContent = d.fenetre ? 'Ouverte' : 'Fermée';
+ 
+  state('gaz', gazBad ? 'bad' : 'ok', gazBad ? 'DANGER' : 'Normal');
+  state('temp', tempBad ? 'bad' : 'ok', tempBad ? 'ÉLEVÉE' : 'Normal');
+  state('flamme', d.flamme ? 'bad' : 'ok', d.flamme ? 'DANGER' : 'Aucune');
+  state('pir', d.presence ? 'ok' : 'off', d.presence ? 'Détectée' : 'Vide');
+  state('ldr', 'ok', d.luminosite < 1000 ? 'Sombre' : 'Clair');
+  state('frigo', d.porte_frigo ? 'warn' : 'ok', d.porte_frigo ? 'Ouverte' : 'Fermée');
+  state('lumiere', d.lumiere ? 'ok' : 'off', d.lumiere ? 'ON' : 'OFF');
+  state('fenetre', d.fenetre ? 'ok' : 'off', d.fenetre ? 'Ouverte' : 'Fermée');
+ 
+  const problems = [];
+  if (gazBad) problems.push('💨 fuite de gaz');
+  if (d.flamme) problems.push('🔥 flamme détectée');
+  if (tempBad) problems.push('🌡️ température élevée');
+  if (d.urgence) problems.push('🛑 arrêt d\'urgence actif');
+  $('banner').classList.toggle('danger', problems.length > 0);
+  $('bannerIcon').textContent = problems.length ? '🚨' : '✅';
+  $('bannerTitle').textContent = problems.length ? 'Cuisine EN DANGER' : 'Cuisine sécurisée';
+  $('bannerDesc').textContent = problems.length ? problems.join('  ·  ') : 'Aucune anomalie détectée';
+  $('lastUpd').textContent = new Date().toLocaleTimeString('fr-FR');
+}
+ 
+// ---- Alertes ----
+function alertRow(a) {
+  const tr = document.createElement('tr');
+  tr.id = 'a' + a.id;
+  tr.innerHTML = `<td>${fmt(a.created_at)}</td><td>${ICONS[a.type] || '⚠️'} ${a.type}</td>
+    <td><span class="tag ${a.niveau}">${a.niveau}</span></td>
+    <td>${a.message || ''}</td><td>${a.valeur ?? ''}</td>
+    <td>${a.resolue ? '✅ résolue' : `<button data-resolve="${a.id}">✔ Résoudre</button>`}</td>`;
+  return tr;
+}
+async function loadAlerts() {
+  try {
+    const rows = await (await fetch('/api/alerts?limit=50')).json();
+    const tb = $('alerts'); tb.innerHTML = '';
+    if (!rows.length) tb.innerHTML = '<tr><td colspan="6" class="empty">Aucune alerte 🎉</td></tr>';
+    rows.forEach(a => tb.appendChild(alertRow(a)));
+  } catch (e) {}
+}
+$('alerts').addEventListener('click', async (e) => {
+  const id = e.target.dataset.resolve; if (!id) return;
+  await fetch(`/api/alerts/${id}/resolve`, { method: 'POST' });
+  loadAlerts();
+});
+ 
+const CMD_ICON = { urgence:'🛑', lumiere:'💡', fenetre:'🪟' };
+async function loadCmds() {
+  try {
+    const rows = await (await fetch('/api/actuators')).json();
+    $('cmdLog').innerHTML = rows.length
+      ? rows.slice(0, 6).map(r => `<tr><td>${fmt(r.created_at)}</td><td>${CMD_ICON[r.actionneur] || '⚙️'} ${r.actionneur} → <b>${r.etat}</b></td></tr>`).join('')
+      : '<tr><td class="empty">Aucune commande</td></tr>';
+  } catch (e) {}
+}
+ 
+// ---- Boutons de contrôle ----
+document.querySelectorAll('[data-cmd]').forEach(btn => btn.addEventListener('click', () => {
+  sendCommand(btn.dataset.cmd, btn.dataset.val);
+}));
+ 
+$('reload').addEventListener('click', () => { loadHistory(); loadAlerts(); loadCmds(); });
+$('range').addEventListener('change', loadHistory);
+ 
+// ---- Flux temps réel (WebSocket) ----
+let ws = null, wsReady = false, retryMs = 1000, firstConnect = true;
+ 
+function connect() {
+  ws = new WebSocket('ws://localhost:3001');
+
+  ws.onopen = () => {
+    wsReady = true; retryMs = 1000;
+    $('dot').classList.add('on'); $('connTxt').textContent = 'Connecté';
+    if (!firstConnect) { loadHistory(); loadAlerts(); loadCmds(); }
+    firstConnect = false;
+  };
+
+  ws.onclose = () => {
+    wsReady = false;
+    $('dot').classList.remove('on'); $('connTxt').textContent = 'Reconnexion…';
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 2, 8000);
+  };
+
+  ws.onerror = () => ws.close();
+ 
+  ws.onmessage = (m) => {
+    try {
+      const raw = String(m.data || '').trim();
+      if (!raw.startsWith('{') && !raw.startsWith('[')) {
+        return;
+      }
+
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+
+      const { event, data } = parsed;
+      if (event === 'telemetry' && data) {
+        render(data);
+        const t = new Date().toLocaleTimeString('fr-FR');
+        pushPoint(chGaz, t, data.gaz);
+        pushPoint(chTemp, t, data.temperature);
+      } else if (event === 'alert' && data) {
+        const tb = $('alerts');
+        if (tb && tb.querySelector('.empty')) tb.innerHTML = '';
+        if (tb) tb.prepend(alertRow(data));
+        toast('🚨 Alerte : ' + data.type);
+      } else if (event === 'command') {
+        loadCmds();
+      } else if (event === 'ack' && data) {
+        toast(data.ok ? `✅ Commande envoyée : ${data.cmd} → ${data.value}` : '❌ Commande refusée');
+      }
+    } catch (err) {
+      console.warn('Erreur traitement message WebSocket :', err);
+    }
+  };
+}
+ 
+// Envoi d'une commande au serveur par le WebSocket
+function sendCommand(cmd, value) {
+  if (!wsReady) { toast('❌ Non connecté au serveur'); return; }
+  ws.send(JSON.stringify({ type: 'command', cmd, value }));
+}
+ 
+loadHistory(); loadAlerts(); loadCmds(); connect();
+</script>
+</body>
+</html>
