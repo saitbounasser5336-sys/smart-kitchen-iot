@@ -1,3 +1,6 @@
+// Chargement des variables d'environnement depuis le fichier .env
+require('dotenv').config();
+
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
@@ -7,12 +10,12 @@ const mysql = require('mysql2/promise');
 
 const PORT = process.env.PORT || 3001;
 
-// ---------- إعدادات EMQX Cloud (MQTTS) ----------
+// ---------- Configuration du broker MQTT EMQX Cloud (MQTTS) ----------
 const MQTT_URL = process.env.MQTT_URL || 'mqtts://eaa0fd2e.ala.eu-central-1.emqxsl.com:8883';
 const MQTT_USERNAME = process.env.MQTT_USERNAME || '';
 const MQTT_PASSWORD = process.env.MQTT_PASSWORD || '';
 
-// ---------- إعدادات MySQL ----------
+// ---------- Configuration de la base de données MySQL ----------
 const DB_CONFIG = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
@@ -20,7 +23,7 @@ const DB_CONFIG = {
   database: process.env.DB_NAME || 'smart_kitchen',
 };
 
-// ---------- التوبيكات ديال ESP32 ----------
+// ---------- Liste des topics MQTT publiés par l'ESP32 ----------
 const TOPICS = [
   'smartCuisine/capteurs/temperature',
   'smartCuisine/capteurs/gaz',
@@ -34,6 +37,8 @@ const TOPICS = [
 ];
 
 let dbPool;
+
+// État courant du système partagé avec le tableau de bord
 let state = {
   gaz: null,
   temperature: null,
@@ -53,6 +58,7 @@ app.use(express.json());
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
+// Diffuse un événement JSON à tous les clients WebSocket connectés
 function broadcastWS(payload) {
   const raw = JSON.stringify(payload);
   wss.clients.forEach((client) => {
@@ -62,6 +68,7 @@ function broadcastWS(payload) {
   });
 }
 
+// Diffuse l'état complet des capteurs et actionneurs en temps réel
 function broadcastTelemetry() {
   broadcastWS({
     event: 'telemetry',
@@ -69,6 +76,7 @@ function broadcastTelemetry() {
   });
 }
 
+// Initialise le pool de connexions MySQL et vérifie la connexion
 async function initDB() {
   dbPool = await mysql.createPool(DB_CONFIG);
   const conn = await dbPool.getConnection();
@@ -76,6 +84,7 @@ async function initDB() {
   console.log('Connecté avec succès à la base de données MySQL !');
 }
 
+// Enregistre un relevé dans la table kitchen_logs
 async function saveLog() {
   if (!dbPool) return;
   try {
@@ -97,6 +106,7 @@ async function saveLog() {
   }
 }
 
+// Enregistre l'état détaillé et le statut global dans sensor_logs
 async function saveSensorLog() {
   if (!dbPool) return;
   try {
@@ -142,6 +152,7 @@ async function saveSensorLog() {
   }
 }
 
+// Enregistre une alerte ou notification dans la table alerts
 async function saveAlert(type, niveau, message, valeur) {
   if (!dbPool) return;
   try {
@@ -160,6 +171,7 @@ async function saveAlert(type, niveau, message, valeur) {
   }
 }
 
+// Enregistre chaque commande envoyée depuis le tableau de bord dans command_logs
 async function saveCommand(target, action, source = 'dashboard', status = 'sent') {
   if (!dbPool) return;
   try {
@@ -173,7 +185,9 @@ async function saveCommand(target, action, source = 'dashboard', status = 'sent'
   }
 }
 
-// ---------- REST API للداشبورد ----------
+// ---------- Routes REST API pour le tableau de bord ----------
+
+// Récupère l'historique des capteurs sur les X dernières minutes
 app.get('/api/history', async (req, res) => {
   const minutes = Math.max(1, parseInt(req.query.minutes || '60', 10));
   if (!dbPool) return res.json([]);
@@ -192,6 +206,7 @@ app.get('/api/history', async (req, res) => {
   }
 });
 
+// Récupère les 50 dernières alertes enregistrées
 app.get('/api/alerts', async (req, res) => {
   if (!dbPool) return res.json([]);
   try {
@@ -208,11 +223,12 @@ app.get('/api/alerts', async (req, res) => {
   }
 });
 
+// Endpoint réservé à l'état des actionneurs
 app.get('/api/actuators', async (req, res) => {
   res.json([]);
 });
 
-// ---------- اتصال EMQX ----------
+// ---------- Connexion au broker MQTT EMQX ----------
 const mqttClient = mqtt.connect(MQTT_URL, {
   username: MQTT_USERNAME,
   password: MQTT_PASSWORD,
@@ -234,6 +250,7 @@ mqttClient.on('error', (err) => {
   console.error('Erreur MQTT :', err.message);
 });
 
+// Traitement des messages reçus depuis l'ESP32 via MQTT
 mqttClient.on('message', async (topic, messageBuffer) => {
   const valStr = messageBuffer.toString().trim();
   const lower = valStr.toLowerCase();
@@ -258,19 +275,39 @@ mqttClient.on('message', async (topic, messageBuffer) => {
       updated = true;
     }
   } else if (topic === 'smartCuisine/capteurs/presence') {
-    state.presence = lower.includes('présenc') || lower.includes('presenc') || lower.includes('detect') || valStr === '1' || lower === 'true' ? 1 : 0;
+    state.presence =
+      lower.includes('présenc') ||
+      lower.includes('presenc') ||
+      lower.includes('detect') ||
+      valStr === '1' ||
+      lower === 'true'
+        ? 1
+        : 0;
     updated = true;
   } else if (topic === 'smartCuisine/flamme') {
-    state.flamme = lower.includes('détect') || lower.includes('detect') || valStr === '1' || lower === 'true' ? 1 : 0;
+    state.flamme =
+      lower.includes('détect') ||
+      lower.includes('detect') ||
+      valStr === '1' ||
+      lower === 'true'
+        ? 1
+        : 0;
     updated = true;
   } else if (topic === 'smartCuisine/porteFrigo') {
-    state.porte_frigo = lower.includes('ouvert') || valStr === '1' || lower === 'true' ? 1 : 0;
+    state.porte_frigo =
+      lower.includes('ouvert') || valStr === '1' || lower === 'true' ? 1 : 0;
     updated = true;
   } else if (topic === 'smartCuisine/eclairage') {
-    state.lumiere = lower.includes('allum') || lower === 'on' || valStr === '1' || lower === 'true' ? 1 : 0;
+    state.lumiere =
+      lower.includes('allum') || lower === 'on' || valStr === '1' || lower === 'true'
+        ? 1
+        : 0;
     updated = true;
   } else if (topic === 'smartCuisine/fenetre') {
-    state.fenetre = lower.includes('ouvert') || lower === 'open' || valStr === '1' || lower === 'true' ? 1 : 0;
+    state.fenetre =
+      lower.includes('ouvert') || lower === 'open' || valStr === '1' || lower === 'true'
+        ? 1
+        : 0;
     updated = true;
   } else if (topic === 'smartCuisine/notification') {
     await saveAlert('notification', 'critical', valStr, valStr);
@@ -288,6 +325,7 @@ mqttClient.on('message', async (topic, messageBuffer) => {
     });
   }
 
+  // Persistance en base et diffusion temps réel si un état a changé
   if (updated) {
     await saveLog();
     await saveSensorLog();
@@ -295,7 +333,7 @@ mqttClient.on('message', async (topic, messageBuffer) => {
   }
 });
 
-// ---------- WebSocket مع الداشبورد ----------
+// ---------- Gestion WebSocket avec le tableau de bord ----------
 wss.on('connection', (ws) => {
   console.log('Client WebSocket connecté sur le port', PORT);
   broadcastTelemetry();
@@ -329,11 +367,12 @@ wss.on('connection', (ws) => {
         ws.send(JSON.stringify({ event: 'ack', data: { ok: true, cmd, value } }));
       }
     } catch {
-      // تجاهل الرسائل غير الصالحة
+      // Ignore les messages WebSocket mal formés
     }
   });
 });
 
+// Démarrage de la base de données puis du serveur HTTP/WS
 (async () => {
   await initDB();
   server.listen(PORT, () => {
